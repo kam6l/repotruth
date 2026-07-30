@@ -1,0 +1,60 @@
+name: Release candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+  artifact-metadata: write
+
+jobs:
+  windows-launcher:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Rust quality components
+        run: |
+          rustup update stable
+          rustup component add rustfmt clippy
+      - name: Test launcher
+        working-directory: apps/launcher
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+      - name: Build launcher
+        shell: pwsh
+        run: ./scripts/build-launcher.ps1
+      - name: Create checksum
+        shell: pwsh
+        run: |
+          $digest = (Get-FileHash ./dist/ProofLayer.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  ProofLayer.exe" | Set-Content ./dist/SHA256SUMS.txt -Encoding ascii
+      - name: Generate source SBOM
+        uses: anchore/sbom-action@v0.24.0
+        with:
+          path: .
+          format: spdx-json
+          output-file: dist/prooflayer.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Attest launcher provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/ProofLayer.exe
+      - name: Attest launcher SBOM
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/ProofLayer.exe
+          sbom-path: dist/prooflayer.spdx.json
+      - name: Upload release candidate
+        uses: actions/upload-artifact@v7
+        with:
+          name: ProofLayer-windows-x64-candidate
+          path: |
+            dist/ProofLayer.exe
+            dist/SHA256SUMS.txt
+            dist/prooflayer.spdx.json
+          if-no-files-found: error

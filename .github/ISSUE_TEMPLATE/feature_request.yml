@@ -1,0 +1,35 @@
+name: Feature request
+description: Propose a focused, evidence-first capability.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What verifiability, retrieval, evaluation, or local-first problem exists?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe observable behavior rather than a preferred framework.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and alternatives
+      description: Link related issues, benchmarks, standards, or prior approaches.
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Project fit
+      options:
+        - label: The core can still function without a mandatory paid model.
+          required: true
+        - label: New network/provider behavior can be explicit and auditable.
+          required: true
+        - label: Success can be tested or measured.
+          required: true

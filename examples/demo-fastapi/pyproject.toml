@@ -1,0 +1,8 @@
+[project]
+name = "prooflayer-demo-fastapi"
+version = "0.1.0"
+requires-python = ">=3.14.6,<3.15"
+dependencies = ["fastapi>=0.116,<1", "pydantic>=2.11,<3"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

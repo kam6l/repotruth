@@ -1,0 +1,10 @@
+.git/
+.venv/
+node_modules/
+dist/
+build/
+coverage/
+.next/
+**/__pycache__/
+**/*.min.js
+**/*.map

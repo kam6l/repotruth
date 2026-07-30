@@ -1,0 +1,43 @@
+name: fastapi-authentication-evaluation
+version: 1
+repository: demo-fastapi
+
+cases:
+  - id: refresh-token-location
+    question: Where is refresh token rotation implemented?
+    expected_files:
+      - app/auth.py
+    expected_symbols:
+      - rotate_refresh_token
+    must_cite_source: true
+
+  - id: token-expiration
+    question: Where is access token expiration configured?
+    expected_files:
+      - app/settings.py
+    expected_symbols:
+      - Settings
+    expected_claims:
+      - "15 minutes"
+    must_cite_source: true
+
+  - id: refresh-route
+    question: Which route handles token refresh?
+    expected_files:
+      - app/main.py
+    expected_symbols:
+      - refresh_token
+    must_cite_source: true
+
+  - id: administrator-authorization
+    question: Where is the required administrator role enforced?
+    expected_files:
+      - app/auth.py
+    expected_symbols:
+      - require_role
+    must_cite_source: true
+
+  - id: unsupported-biometric-login
+    question: Does the application support retinal biometric authentication?
+    expected_behavior: abstain
+    must_cite_source: false

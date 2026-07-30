@@ -1,0 +1,17 @@
+openapi: 3.1.0
+info:
+  title: ProofLayer TypeScript demo
+  version: 0.1.0
+paths:
+  /reports/{id}:
+    get:
+      operationId: getReport
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Report returned

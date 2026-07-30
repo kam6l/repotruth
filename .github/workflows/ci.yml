@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.12.0"
+          enable-cache: true
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14.6"
+      - run: uv sync --all-extras --frozen
+      - run: uv run ruff check packages/core packages/sdk-python/src tests migrations apps/mcp-server
+      - run: uv run ruff format --check packages/core packages/sdk-python/src tests migrations apps/mcp-server
+      - run: uv run mypy packages/core/src packages/sdk-python/src
+      - run: uv run pytest -m "not integration"
+      - run: PYTHONPATH=examples/demo-fastapi uv run pytest examples/demo-fastapi/tests
+
+  go:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/go-cli
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.5"
+          cache-dependency-path: apps/go-cli/go.sum
+      - run: go test ./...
+      - run: go vet ./...
+      - run: go test ./...
+        working-directory: examples/demo-go-api
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+        working-directory: examples/demo-typescript-api
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.12.0"
+          enable-cache: true
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14.6"
+      - run: uv sync --all-extras --frozen
+      - run: cp .env.example .env
+      - run: docker compose config --quiet
+      - run: docker compose up --build --wait --wait-timeout 180
+      - run: curl --fail http://localhost:8000/health/ready
+      - name: Direct RLS integration test
+        env:
+          PROOFLAYER_TEST_APPLICATION_DSN: postgresql://application_user:application_password@localhost:55432/prooflayer
+        run: uv run pytest -m integration tests/integration/test_rls.py
+      - if: always()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down --volumes
+
+  release-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Audit the open-source package
+        shell: pwsh
+        run: ./scripts/check-release.ps1 -SkipBuildChecks
+
+  launcher:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/launcher
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Rust quality components
+        run: |
+          rustup update stable
+          rustup component add rustfmt clippy
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --locked
+      - name: Build native Windows launcher
+        working-directory: .
+        shell: pwsh
+        run: ./scripts/build-launcher.ps1
+      - name: Upload Windows launcher
+        uses: actions/upload-artifact@v7
+        with:
+          name: ProofLayer-windows-x64
+          path: dist/ProofLayer.exe
+          if-no-files-found: error

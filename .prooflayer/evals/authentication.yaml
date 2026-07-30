@@ -1,0 +1,10 @@
+name: prooflayer-self-evaluation
+version: 1
+cases:
+  - id: citation-validator
+    question: Where are source citations validated?
+    expected_files:
+      - packages/core/src/prooflayer/services/citations.py
+    expected_symbols:
+      - CitationService
+    must_cite_source: true

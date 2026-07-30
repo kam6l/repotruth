@@ -1,0 +1,127 @@
+name: prooflayer
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: prooflayer
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d prooflayer"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - prooflayer-postgres:/var/lib/postgresql/data
+      - ./deployments/postgres/init.sql:/docker-entrypoint-initdb.d/00-roles.sql:ro
+    ports:
+      - name: postgres
+        target: 5432
+        published: "${PROOFLAYER_POSTGRES_PORT:-55432}"
+        host_ip: 127.0.0.1
+        protocol: tcp
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - prooflayer-redis:/data
+    ports:
+      - name: redis
+        target: 6379
+        published: "${PROOFLAYER_REDIS_PORT:-56379}"
+        host_ip: 127.0.0.1
+        protocol: tcp
+
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      PROOFLAYER_DATABASE_URL: postgresql+asyncpg://application_user:application_password@postgres:5432/prooflayer
+      PROOFLAYER_MIGRATION_DATABASE_URL: postgresql+asyncpg://migration_owner:migration_password@postgres:5432/prooflayer
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["uvicorn", "prooflayer.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PROOFLAYER_DATABASE_URL: postgresql+asyncpg://application_user:application_password@postgres:5432/prooflayer
+      PROOFLAYER_REDIS_URL: redis://redis:6379/0
+      PROOFLAYER_ALLOWED_REPOSITORY_ROOTS: /workspace
+    volumes:
+      - ./:/workspace:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    command: ["arq", "prooflayer.worker.WorkerSettings"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PROOFLAYER_DATABASE_URL: postgresql+asyncpg://worker_user:worker_password@postgres:5432/prooflayer
+      PROOFLAYER_REDIS_URL: redis://redis:6379/0
+      PROOFLAYER_ALLOWED_REPOSITORY_ROOTS: /workspace
+    volumes:
+      - ./:/workspace:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: apps/web
+      dockerfile: Dockerfile
+    environment:
+      NEXT_PUBLIC_PROOFLAYER_API_URL: http://localhost:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  cli:
+    profiles: ["tools"]
+    build:
+      context: apps/go-cli
+      dockerfile: Dockerfile
+    environment:
+      PROOFLAYER_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  prooflayer-postgres:
+  prooflayer-redis:

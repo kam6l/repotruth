@@ -1,0 +1,14 @@
+[project]
+name = "prooflayer-sdk"
+version = "0.1.0.dev0"
+description = "Async Python client for the ProofLayer API"
+requires-python = ">=3.14.6,<3.15"
+license = { text = "Apache-2.0" }
+dependencies = ["httpx>=0.28,<1"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/prooflayer_sdk"]

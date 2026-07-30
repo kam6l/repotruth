@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/kam6l/repotruth/security/advisories/new
+    about: Report vulnerabilities privately; do not include sensitive details in an issue.
+  - name: Support and troubleshooting
+    url: https://github.com/kam6l/repotruth/blob/main/SUPPORT.md
+    about: Read support guidance before opening a sanitized bug report.
