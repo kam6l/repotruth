@@ -33,7 +33,7 @@ jobs:
           $digest = (Get-FileHash ./dist/ProofLayer.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$digest  ProofLayer.exe" | Set-Content ./dist/SHA256SUMS.txt -Encoding ascii
       - name: Generate source SBOM
-        uses: anchore/sbom-action@v0.24.0
+        uses: anchore/sbom-action@v0.24.2
         with:
           path: .
           format: spdx-json
